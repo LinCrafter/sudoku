@@ -254,6 +254,17 @@
       text-align: center;
     }
 
+    /* Completion animation */
+    @keyframes completePulse {
+      0%   { box-shadow: inset 0 0 0px rgba(168, 218, 220, 0); }
+      35%  { box-shadow: inset 0 0 20px rgba(168, 218, 220, 0.65); }
+      100% { box-shadow: inset 0 0 0px rgba(168, 218, 220, 0); }
+    }
+
+    .cell.complete-flash {
+      animation: completePulse 0.75s ease-out var(--flash-delay, 0ms);
+    }
+
     /* Theme toggle */
     #themeToggle {
       position: fixed;
@@ -335,6 +346,8 @@
     let gameWon   = false;
     let timerSecs = 0;
     let timerInterval = null;
+    let completedRows  = new Set();
+    let completedBoxes = new Set();
 
     const boardEl   = document.getElementById('board');
     const statusEl  = document.getElementById('status');
@@ -546,6 +559,7 @@
       }
 
       renderAll();
+      checkCompletions();
       checkWin();
     }
 
@@ -555,6 +569,49 @@
       userVals[snap.index] = snap.prevVal;
       notes[snap.index] = snap.prevNotes;
       renderAll();
+    }
+
+    function animateGroup(indices) {
+      indices.forEach((idx, pos) => {
+        const cell = boardEl.children[idx];
+        cell.classList.remove('complete-flash');
+        void cell.offsetWidth; // force reflow to restart animation
+        cell.style.setProperty('--flash-delay', `${pos * 50}ms`);
+        cell.classList.add('complete-flash');
+      });
+    }
+
+    function checkCompletions() {
+      const isCorrect = i => {
+        const v = given[i] ? puzzle[i] : userVals[i];
+        return v !== 0 && v === solution[i];
+      };
+
+      // Check rows
+      for (let r = 0; r < 9; r++) {
+        if (completedRows.has(r)) continue;
+        const indices = Array.from({ length: 9 }, (_, c) => r * 9 + c);
+        if (indices.every(isCorrect)) {
+          completedRows.add(r);
+          animateGroup(indices);
+        }
+      }
+
+      // Check 3x3 boxes (with slight delay if a row also just animated)
+      const rowsJustCompleted = completedRows.size;
+      for (let b = 0; b < 9; b++) {
+        if (completedBoxes.has(b)) continue;
+        const br = Math.floor(b / 3) * 3, bc = (b % 3) * 3;
+        const indices = [];
+        for (let r = 0; r < 3; r++)
+          for (let c = 0; c < 3; c++)
+            indices.push((br + r) * 9 + bc + c);
+        if (indices.every(isCorrect)) {
+          completedBoxes.add(b);
+          const delay = rowsJustCompleted ? 300 : 0;
+          setTimeout(() => animateGroup(indices), delay);
+        }
+      }
     }
 
     function checkWin() {
@@ -595,6 +652,9 @@
       history = [];
       statusEl.textContent = '';
       notesBtn.classList.remove('active');
+
+      completedRows  = new Set();
+      completedBoxes = new Set();
 
       puzzle   = generatePuzzle(diff);
       given    = puzzle.map(v => v !== 0);
