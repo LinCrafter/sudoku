@@ -256,13 +256,13 @@
 
     /* Completion animation */
     @keyframes completePulse {
-      0%   { box-shadow: inset 0 0 0px rgba(168, 218, 220, 0); }
-      35%  { box-shadow: inset 0 0 20px rgba(168, 218, 220, 0.65); }
-      100% { box-shadow: inset 0 0 0px rgba(168, 218, 220, 0); }
+      0%   { box-shadow: inset 0 0 0 0px rgba(168, 218, 220, 0); }
+      30%  { box-shadow: inset 0 0 0 28px rgba(168, 218, 220, 0.65); }
+      100% { box-shadow: inset 0 0 0 0px rgba(168, 218, 220, 0); }
     }
 
     .cell.complete-flash {
-      animation: completePulse 0.75s ease-out var(--flash-delay, 0ms);
+      animation: completePulse 0.65s ease-out;
     }
 
     /* Theme toggle */
@@ -573,11 +573,13 @@
 
     function animateGroup(indices) {
       indices.forEach((idx, pos) => {
-        const cell = boardEl.children[idx];
-        cell.classList.remove('complete-flash');
-        void cell.offsetWidth; // force reflow to restart animation
-        cell.style.setProperty('--flash-delay', `${pos * 50}ms`);
-        cell.classList.add('complete-flash');
+        setTimeout(() => {
+          const cell = boardEl.children[idx];
+          if (!cell) return;
+          cell.classList.remove('complete-flash');
+          void cell.offsetWidth; // force reflow to restart animation
+          cell.classList.add('complete-flash');
+        }, pos * 60);
       });
     }
 
@@ -597,8 +599,7 @@
         }
       }
 
-      // Check 3x3 boxes (with slight delay if a row also just animated)
-      const rowsJustCompleted = completedRows.size;
+      // Check 3x3 boxes
       for (let b = 0; b < 9; b++) {
         if (completedBoxes.has(b)) continue;
         const br = Math.floor(b / 3) * 3, bc = (b % 3) * 3;
@@ -608,8 +609,7 @@
             indices.push((br + r) * 9 + bc + c);
         if (indices.every(isCorrect)) {
           completedBoxes.add(b);
-          const delay = rowsJustCompleted ? 300 : 0;
-          setTimeout(() => animateGroup(indices), delay);
+          animateGroup(indices);
         }
       }
     }
